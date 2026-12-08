@@ -41,7 +41,8 @@ class CaptureRecorder
             'headers' => $headers,
             'body' => $body,
             'body_truncated' => $truncated,
-            'received_at' => now(),
+            // A string: a Carbon binding would be formatted by the query grammar without milliseconds.
+            'received_at' => now()->format('Y-m-d H:i:s.v'),
         ]);
 
         $bucket->pruneExpired();

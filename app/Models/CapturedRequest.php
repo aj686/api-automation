@@ -14,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[WithoutTimestamps]
 class CapturedRequest extends Model
 {
+    /** received_at is TIMESTAMP(3); the default format would drop the milliseconds when saving. */
+    protected $dateFormat = 'Y-m-d H:i:s.v';
+
     /**
      * Get the attributes that should be cast.
      *

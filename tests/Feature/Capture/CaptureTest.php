@@ -48,6 +48,16 @@ class CaptureTest extends TestCase
         $this->assertStringNotContainsString($token, json_encode($captured->toArray()));
     }
 
+    public function test_received_at_keeps_milliseconds(): void
+    {
+        [$bucket, $token] = $this->bucket();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-08 12:38:59.457', 'UTC'));
+
+        $this->post("/capture/{$bucket->id}/{$token}/hook")->assertOk();
+
+        $this->assertSame('457', CapturedRequest::sole()->fresh()->received_at->format('v'), 'stored to the millisecond (D-032)');
+    }
+
     public function test_unknown_disabled_and_wrong_token_all_look_the_same(): void
     {
         [$bucket, $token] = $this->bucket();
