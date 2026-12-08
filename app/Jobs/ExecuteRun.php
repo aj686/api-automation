@@ -108,7 +108,7 @@ class ExecuteRun implements ShouldQueue
             ->update([
                 'request_headers' => null, 'request_body' => null,
                 'response_headers' => null, 'response_body' => null,
-                'payload_purged_at' => now(),
+                'revealed' => null, 'payload_purged_at' => now(),
             ]);
     }
 }

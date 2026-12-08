@@ -79,17 +79,17 @@
                 <details wire:key="captured-{{ $captured->id }}" class="border-t border-zinc-100 py-2">
                     <summary class="cursor-pointer">
                         <span class="font-mono font-semibold">{{ $captured->method }}</span>
-                        <span class="font-mono">{{ $captured->path }}{{ $captured->query ? '?'.$captured->query : '' }}</span>
+                        <span class="sensitive font-mono">{{ $captured->path }}{{ $captured->query ? '?'.$captured->query : '' }}</span>
                         <time datetime="{{ $captured->received_at->toIso8601String() }}" class="ml-2 text-zinc-500">{{ $captured->received_at->diffForHumans() }}</time>
                     </summary>
                     <div class="mt-2 grid gap-2">
                         <table class="w-full text-xs">
                             @foreach ($captured->headers as $header => $value)
-                                <tr><th scope="row" class="w-56 py-0.5 pr-3 text-left align-top font-mono font-normal text-zinc-500">{{ $header }}</th><td class="break-all font-mono">{{ $value }}</td></tr>
+                                <tr><th scope="row" class="w-56 py-0.5 pr-3 text-left align-top font-mono font-normal text-zinc-500">{{ $header }}</th><td class="sensitive break-all font-mono">{{ $value }}</td></tr>
                             @endforeach
                         </table>
                         @if ($captured->body !== null)
-                            <pre class="max-h-80 overflow-auto rounded bg-code p-3 text-xs text-code-fg">{{ $captured->body }}</pre>
+                            <pre class="sensitive max-h-80 overflow-auto rounded bg-code p-3 text-xs text-code-fg">{{ $captured->body }}</pre>
                             @if ($captured->body_truncated)
                                 <p class="text-xs text-amber-900">Body cut at {{ number_format(\App\Services\CaptureRecorder::MAX_BODY_BYTES / 1024) }} KB.</p>
                             @endif

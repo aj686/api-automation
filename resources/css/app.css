@@ -182,6 +182,22 @@
         transform: scale(0.97);
     }
 
+    /*
+     * Privacy mode (D-045): values marked .sensitive (bodies, headers, URLs,
+     * variable values, log) are blurred until hovered or focused, like the
+     * WhatsApp privacy extensions. Toggled by the eye button in the top bar.
+     */
+    html[data-privacy='on'] .sensitive {
+        filter: blur(6px);
+        transition: filter 150ms ease-out;
+    }
+
+    html[data-privacy='on'] .sensitive:hover,
+    html[data-privacy='on'] .sensitive:focus-within,
+    html[data-privacy='on'] .sensitive:focus {
+        filter: none;
+    }
+
     /* Theme switch: one crossfade instead of every element fading on its own. */
     .theme-switching * {
         transition: none !important;

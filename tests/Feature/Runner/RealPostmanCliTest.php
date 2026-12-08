@@ -67,6 +67,9 @@ class RealPostmanCliTest extends TestCase
         $this->assertSame('text/html; charset=utf-8', $request->response_content_type);
         $this->assertSame('********', collect($request->request_headers)->firstWhere('name', 'X-Api-Key')['value']);
         $this->assertStringNotContainsString('YOUR_API_KEY', $request->toJson());
+        // The UI shows the real value from the encrypted copy (D-045); not readable at rest.
+        $this->assertSame('YOUR_API_KEY', collect($request->shown('request_headers'))->firstWhere('name', 'X-Api-Key')['value']);
+        $this->assertStringNotContainsString('YOUR_API_KEY', json_encode(\DB::table('run_requests')->find($request->id)));
         $this->assertSame($request->id, $run->results()->sole()->run_request_id);
     }
 

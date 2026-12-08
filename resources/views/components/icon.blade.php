@@ -4,6 +4,12 @@
 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
      {{ $attributes->class('size-5 shrink-0') }}>
     @switch($name)
+        @case('eye')
+            <path d="M1.75 10S4.75 4.5 10 4.5 18.25 10 18.25 10 15.25 15.5 10 15.5 1.75 10 1.75 10z" /><circle cx="10" cy="10" r="2.5" />
+            @break
+        @case('eye-off')
+            <path d="M8.2 4.7A8 8 0 0 1 10 4.5c5.25 0 8.25 5.5 8.25 5.5a14 14 0 0 1-2.2 2.9M5.5 6.1C3.1 7.6 1.75 10 1.75 10S4.75 15.5 10 15.5a7.6 7.6 0 0 0 3.9-1.05M8.2 8.3a2.5 2.5 0 0 0 3.5 3.5M3 3l14 14" />
+            @break
         @case('home')
             <path d="M3 9.5 10 4l7 5.5V16a1 1 0 0 1-1 1h-3.5v-4.5h-5V17H4a1 1 0 0 1-1-1z" />
             @break

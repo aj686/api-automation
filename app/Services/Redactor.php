@@ -36,6 +36,8 @@ class Redactor
     /** @var list<string> longest first, so a value containing another is masked whole */
     private array $values;
 
+    private bool $enabled = true;
+
     /**
      * @param  iterable<string|null>  $secretValues
      */
@@ -56,9 +58,22 @@ class Redactor
         $this->values = $values;
     }
 
+    /**
+     * A redactor that masks nothing: builds the unmasked copy of a payload that
+     * only the UI shows, stored encrypted (decisions.md D-045). Never use it
+     * for the log, error messages or the API.
+     */
+    public static function off(): self
+    {
+        $redactor = new self;
+        $redactor->enabled = false;
+
+        return $redactor;
+    }
+
     public function redact(?string $text): ?string
     {
-        if ($text === null || $text === '') {
+        if (! $this->enabled || $text === null || $text === '') {
             return $text;
         }
 
@@ -104,7 +119,7 @@ class Redactor
      */
     public function redactHeaderValue(string $name, ?string $value): ?string
     {
-        if ($value === null || $value === '') {
+        if (! $this->enabled || $value === null || $value === '') {
             return $value;
         }
 
@@ -121,7 +136,7 @@ class Redactor
      */
     public function redactQueryValue(string $key, ?string $value): ?string
     {
-        if ($value !== null && $value !== '' && preg_match(EnvironmentVariable::SECRET_KEY_PATTERN, $key)) {
+        if ($this->enabled && $value !== null && $value !== '' && preg_match(EnvironmentVariable::SECRET_KEY_PATTERN, $key)) {
             return self::MASK;
         }
 

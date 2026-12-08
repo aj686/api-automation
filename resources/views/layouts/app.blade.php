@@ -56,6 +56,33 @@
         </script>
 
         {{--
+            Privacy mode (D-045): blurs .sensitive values until hovered. Remembered
+            per browser as data-privacy on <html>; blocking so nothing paints unblurred.
+        --}}
+        <script>
+            (() => {
+                const root = document.documentElement;
+                const set = (state) => {
+                    root.dataset.privacy = state;
+                    document.querySelectorAll('[data-privacy-toggle]').forEach((button) => {
+                        button.setAttribute('aria-pressed', String(state === 'on'));
+                    });
+                };
+                let stored = 'off';
+                try { stored = localStorage.getItem('privacy') === 'on' ? 'on' : 'off'; } catch (e) {}
+                set(stored);
+                document.addEventListener('DOMContentLoaded', () => set(root.dataset.privacy));
+                addEventListener('storage', (event) => { if (event.key === 'privacy') set(event.newValue === 'on' ? 'on' : 'off'); });
+                document.addEventListener('click', (event) => {
+                    if (! event.target.closest('[data-privacy-toggle]')) return;
+                    const next = root.dataset.privacy === 'on' ? 'off' : 'on';
+                    set(next);
+                    try { localStorage.setItem('privacy', next); } catch (e) {}
+                });
+            })();
+        </script>
+
+        {{--
             Projects sidebar: open/closed as data-sidebar on <html>. From md up
             it collapses in place and the choice is remembered; below md it is a
             drawer that always starts closed. Styles in app.css (.sidebar).
@@ -127,6 +154,13 @@
                     <livewire:environment-switcher :project="$workspace" :key="'env-'.$workspace->id" />
                 @endif
                 <livewire:runner-status />
+                {{-- Privacy mode (D-045): blur values until hovered. --}}
+                <button type="button" data-privacy-toggle aria-pressed="false" title="Privacy mode: blur values until you hover them"
+                        class="group rounded p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 aria-pressed:bg-zinc-100 aria-pressed:text-accent-700">
+                    <x-icon name="eye" class="group-aria-pressed:hidden" />
+                    <x-icon name="eye-off" class="hidden group-aria-pressed:block" />
+                    <span class="sr-only">Privacy mode</span>
+                </button>
             </div>
         </header>
 

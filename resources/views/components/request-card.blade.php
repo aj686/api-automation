@@ -14,8 +14,8 @@
     $testsPassed = $tests->where('passed', true)->count();
     $passed = $request->passed();
     $noTests = $passed && $testsTotal === 0;
-    // Without tests nothing fails the request, so an HTTP error would pass silently.
-    $httpError = $request->response_code !== null && $request->response_code >= 400;
+    // Without tests, an HTTP 4xx/5xx fails the request (D-044).
+    $httpFail = ! $passed && ! $errored && $testsTotal === 0 && $request->response_code !== null && $request->response_code >= 400;
     $open = ! $passed;
     $bytes = fn (?int $n) => match (true) {
         $n === null => null,
@@ -37,7 +37,8 @@
     };
     $tabs = ['body' => 'Response body', 'headers' => 'Response headers', 'request' => 'Request'];
     $id = 'rq'.$request->id;
-    $pre = 'whitespace-pre-wrap wrap-anywhere rounded bg-code p-3 font-mono text-xs leading-relaxed text-code-fg';
+    // `sensitive`: blurred in privacy mode (D-045).
+    $pre = 'sensitive whitespace-pre-wrap wrap-anywhere rounded bg-code p-3 font-mono text-xs leading-relaxed text-code-fg';
 @endphp
 
 <article {{ $attributes->class(['rounded border bg-surface', 'border-zinc-200' => $passed, 'border-red-300' => ! $passed && ! $errored, 'border-amber-300' => $errored]) }}
@@ -66,8 +67,8 @@
             aria-expanded="true" aria-controls="{{ $id }}-content"
             x-bind:aria-expanded="! folded" x-on:click="folded = ! folded">
         <span aria-hidden="true" class="inline-block w-3 text-zinc-500 transition-transform duration-150" x-bind:class="folded ? '-rotate-90' : ''">▾</span>
-        @if ($noTests && $httpError)
-            <span class="text-sm font-semibold text-amber-900" title="This request has no pm.test(), so nothing failed it — but the server answered {{ $request->response_code }}."><span aria-hidden="true">⚠</span> No tests · HTTP {{ $request->response_code }}</span>
+        @if ($httpFail)
+            <span class="text-sm font-semibold text-red-800"><span aria-hidden="true">✕</span> Failed · HTTP {{ $request->response_code }}</span>
         @elseif ($noTests)
             <span class="text-sm font-semibold text-zinc-700" title="This request has no pm.test() in its Post-response script, so nothing checked the response."><span aria-hidden="true">○</span> No tests</span>
         @elseif ($passed)
@@ -80,7 +81,7 @@
         <span class="font-mono text-xs font-semibold {{ $methodColour }}">{{ $request->method }}</span>
         <span class="min-w-0 flex-1">
             <span class="block font-medium wrap-anywhere">{{ $request->item_name }}</span>
-            <span class="line-clamp-2 break-all font-mono text-xs font-normal text-zinc-500" title="{{ $request->url }}">{{ $request->url }}</span>
+            <span class="sensitive line-clamp-2 break-all font-mono text-xs font-normal text-zinc-500" title="{{ $request->shown('url') }}">{{ $request->shown('url') }}</span>
         </span>
         <span class="flex flex-wrap gap-x-3 font-mono text-xs tabular-nums text-zinc-600">
             <span>{{ $request->response_code ? $request->response_code.' '.$request->response_status : 'no response' }}</span>
@@ -93,13 +94,13 @@
 
     <div id="{{ $id }}-content" x-show="! folded">
 
-    @if ($noTests)
-        <p class="border-t border-zinc-100 px-4 py-2 text-xs {{ $httpError ? 'text-amber-900' : 'text-zinc-600' }}">
-            @if ($httpError)
-                The server answered {{ $request->response_code }} {{ $request->response_status }}, but this request has no test, so it is not marked as failed.
-            @else
-                This request has no test, so nothing checked its response.
-            @endif
+    @if ($httpFail)
+        <p class="border-t border-zinc-100 px-4 py-2 text-xs text-red-800">
+            The server answered {{ $request->response_code }} {{ $request->response_status }}. A request without tests fails on HTTP 4xx/5xx — to accept this status, add a test in Scripts → Post-response.
+        </p>
+    @elseif ($noTests)
+        <p class="border-t border-zinc-100 px-4 py-2 text-xs text-zinc-600">
+            This request has no test, so nothing checked its response.
             To check it, add to Scripts → Post-response: <code>pm.test("status is 200", () => pm.response.to.have.status(200));</code>
         </p>
     @endif
@@ -178,14 +179,14 @@
 
             <section x-show="open || tab === 'headers'" @unless ($open) x-cloak role="tabpanel" id="{{ $id }}-headers" aria-labelledby="{{ $id }}-tab-headers" @else aria-label="Response headers" @endunless class="px-4 py-2">
                 @if ($open)<h4 class="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Response headers</h4>@endif
-                <x-header-table :headers="$request->response_headers" />
+                <x-header-table :headers="$request->shown('response_headers')" />
             </section>
 
             <section x-show="open || tab === 'request'" @unless ($open) x-cloak role="tabpanel" id="{{ $id }}-request" aria-labelledby="{{ $id }}-tab-request" @else aria-label="Request" @endunless class="px-4 py-2">
                 <h4 class="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Request</h4>
-                <p class="mb-2 break-all font-mono text-xs"><span class="font-semibold {{ $methodColour }}">{{ $request->method }}</span> {{ $request->url }}</p>
+                <p class="mb-2 break-all font-mono text-xs"><span class="font-semibold {{ $methodColour }}">{{ $request->method }}</span> <span class="sensitive">{{ $request->shown('url') }}</span></p>
                 <h4 class="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Request headers</h4>
-                <x-header-table :headers="$request->request_headers" />
+                <x-header-table :headers="$request->shown('request_headers')" />
                 <h4 class="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-zinc-500">Request body</h4>
                 @if ($requestBody === null || $requestBody === '')
                     <p class="text-xs text-zinc-500">No body.</p>

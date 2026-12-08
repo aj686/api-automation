@@ -41,7 +41,7 @@
                     @foreach ($variables as $variable)
                         <tr wire:key="variable-{{ $variable->id }}" @class(['text-zinc-400' => ! $variable->enabled])>
                             <th scope="row" class="py-2 pr-3 text-left font-mono font-normal">{{ $variable->key }}</th>
-                            <td class="max-w-xs truncate py-2 pr-3 font-mono">
+                            <td class="sensitive max-w-xs truncate py-2 pr-3 font-mono">
                                 @if ($variable->is_secret)
                                     {{-- The mask is all that is ever rendered for a secret. --}}
                                     @if ($variable->getRawOriginal('value') === null)

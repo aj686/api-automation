@@ -113,6 +113,64 @@ class RunRequestCardsTest extends TestCase
         Livewire::test(RunShow::class, ['run' => $run])->assertSee('Show all')->assertSee('Cut at 64.0 KB.');
     }
 
+    public function test_an_http_error_without_tests_is_a_failure(): void
+    {
+        $run = Run::factory()->failed(0, 0)->create();
+        $this->card($run, ['item_name' => 'GetProjectInfo', 'method' => 'POST', 'response_code' => 401, 'response_status' => 'Unauthorized'],
+            [['assertion' => null, 'passed' => false, 'error_message' => 'HTTP 401 Unauthorized — this request has no test']]);
+
+        Livewire::test(RunShow::class, ['run' => $run])
+            ->assertSee('Failed · HTTP 401')
+            ->assertSee('A request without tests fails on HTTP 4xx/5xx')
+            ->assertDontSee('No tests');
+    }
+
+    public function test_the_ui_shows_the_unmasked_copy_which_is_stored_encrypted(): void
+    {
+        $run = Run::factory()->passed(1)->create();
+        $request = $this->card($run, [
+            'url' => 'http://nginx/api/orders?api_key=********',
+            'response_body' => '{"access_token":"********"}',
+            'revealed' => [
+                'url' => 'http://nginx/api/orders?api_key=YOUR_API_KEY',
+                'request_headers' => [['name' => 'Authorization', 'value' => 'Bearer YOUR_ACCESS_TOKEN']],
+                'response_body' => '{"access_token":"YOUR_ACCESS_TOKEN"}',
+            ],
+        ]);
+
+        Livewire::test(RunShow::class, ['run' => $run])
+            ->assertSee('api_key=YOUR_API_KEY')
+            ->assertSee('Bearer YOUR_ACCESS_TOKEN')
+            ->assertSee('"access_token": "YOUR_ACCESS_TOKEN"')
+            // Blurred in privacy mode.
+            ->assertSeeHtml('class="sensitive');
+
+        // At rest only the masked columns are readable; the copy is ciphertext.
+        $row = (array) \DB::table('run_requests')->find($request->id);
+        $this->assertStringNotContainsString('YOUR_', json_encode($row));
+
+        // The execution log and API keep the masked values (they never read `revealed`).
+        $this->assertSame('{"access_token":"********"}', $request->fresh()->response_body);
+    }
+
+    public function test_purging_payloads_also_removes_the_unmasked_copy(): void
+    {
+        $run = Run::factory()->passed(1)->create(['finished_at' => now()->subDays(config('automation.payload_retention_days') + 1)]);
+        $request = $this->card($run, ['revealed' => ['response_body' => '{"token":"YOUR_ACCESS_TOKEN"}']]);
+
+        \App\Jobs\ExecuteRun::purgeOldPayloads();
+
+        $this->assertNull($request->fresh()->revealed);
+        $this->assertNull($request->fresh()->shown('response_body'));
+    }
+
+    public function test_the_top_bar_has_the_privacy_toggle(): void
+    {
+        $run = Run::factory()->passed(1)->create();
+
+        $this->get(route('runs.show', $run))->assertOk()->assertSee('data-privacy-toggle', false)->assertSee('Privacy mode');
+    }
+
     public function test_ui_review_fixes(): void
     {
         $run = Run::factory()->passed(1)->create();

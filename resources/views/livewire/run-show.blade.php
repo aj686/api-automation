@@ -160,7 +160,7 @@
                                 <td class="px-3 py-2">
                                     <span class="font-medium">{{ $result->item_name }}</span>
                                     @if ($result->url)
-                                        <span class="block break-all font-mono text-xs text-zinc-500">{{ $result->method }} {{ $result->url }}</span>
+                                        <span class="sensitive block break-all font-mono text-xs text-zinc-500">{{ $result->method }} {{ $result->url }}</span>
                                     @endif
                                 </td>
                                 <td class="px-3 py-2">
@@ -185,7 +185,7 @@
     @if ($run->log !== null && $run->log !== '')
         <details class="rounded border border-zinc-200 bg-surface">
             <summary class="cursor-pointer px-4 py-2 text-sm font-medium">Execution log <span class="font-normal text-zinc-500">(secrets redacted)</span></summary>
-            <pre class="max-h-[32rem] overflow-auto border-t border-zinc-200 bg-code p-4 font-mono text-xs leading-relaxed text-code-fg">{{ $run->log }}</pre>
+            <pre class="sensitive max-h-[32rem] overflow-auto border-t border-zinc-200 bg-code p-4 font-mono text-xs leading-relaxed text-code-fg">{{ $run->log }}</pre>
         </details>
     @endif
 </div>

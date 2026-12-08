@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,14 +13,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * One request a run executed, with request and response payloads as Postman
  * shows them (decisions.md D-037). Already redacted when stored; headers and
  * bodies are removed after the retention period (payload_purged_at).
+ * `revealed` holds the unmasked values (encrypted, UI only, D-045).
  */
 #[Fillable([
     'position', 'item_name', 'method', 'url',
     'request_headers', 'request_body', 'request_body_truncated',
     'response_code', 'response_status', 'response_headers', 'response_body',
     'response_body_truncated', 'response_body_binary', 'response_content_type',
-    'response_size', 'response_time_ms', 'error_message', 'payload_purged_at',
+    'response_size', 'response_time_ms', 'error_message', 'revealed', 'payload_purged_at',
 ])]
+// Never serialized (toArray/toJson): the unmasked copy is for the request card only.
+#[Hidden(['revealed'])]
 #[WithoutTimestamps]
 class RunRequest extends Model
 {
@@ -37,6 +41,7 @@ class RunRequest extends Model
             'response_body_truncated' => 'boolean',
             'response_body_binary' => 'boolean',
             'payload_purged_at' => 'datetime',
+            'revealed' => 'encrypted:array',
         ];
     }
 
@@ -53,12 +58,23 @@ class RunRequest extends Model
      */
     public function prettyResponseBody(): ?string
     {
-        return self::pretty($this->response_body);
+        return self::pretty($this->shown('response_body'));
     }
 
     public function prettyRequestBody(): ?string
     {
-        return self::pretty($this->request_body);
+        return self::pretty($this->shown('request_body'));
+    }
+
+    /**
+     * The value the UI shows: unmasked when a copy was kept (D-045), else as
+     * stored (masked). Only for the UI — never for the log or the API.
+     */
+    public function shown(string $field): mixed
+    {
+        $revealed = $this->revealed ?? [];
+
+        return array_key_exists($field, $revealed) ? $revealed[$field] : $this->{$field};
     }
 
     private static function pretty(?string $body): ?string

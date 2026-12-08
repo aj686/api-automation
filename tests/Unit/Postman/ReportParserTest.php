@@ -42,7 +42,11 @@ class ReportParserTest extends TestCase
     {
         foreach (['pass' => 0, 'fail' => 1, 'scripterror' => 1] as $case => $exit) {
             $this->assertStringContainsString('YOUR_API_KEY', $this->fixture($case), "fixture {$case} carries the secret");
-            $this->assertStringNotContainsString('YOUR_API_KEY', json_encode($this->parse($case, $exit)), $case);
+            $report = $this->parse($case, $exit);
+            // Everywhere except the UI-only copy, which is stored encrypted (D-045).
+            $shown = [...get_object_vars($report), 'requests' => array_map(fn ($r) => array_diff_key($r, ['revealed' => true]), $report->requests)];
+            $this->assertStringNotContainsString('YOUR_API_KEY', json_encode($shown), $case);
+            $this->assertStringContainsString('YOUR_API_KEY', $report->requests[0]['revealed']['url'], $case);
         }
     }
 
@@ -113,6 +117,25 @@ class ReportParserTest extends TestCase
         $this->assertSame(0, $report->totalAssertions);
         $this->assertCount(1, $report->results);
         $this->assertNull($report->results[0]['assertion']);
+    }
+
+    public function test_an_http_error_without_tests_fails(): void
+    {
+        // The notests capture, answered with 401 instead of 200 (D-044).
+        $data = json_decode($this->fixture('notests'), true);
+        $data['run']['executions'][0]['response']['code'] = 401;
+        $data['run']['executions'][0]['response']['status'] = 'Unauthorized';
+
+        foreach ([0, 1] as $exit) {
+            $report = (new ReportParser)->parse(json_encode($data), $exit, new Redactor([]));
+
+            $this->assertSame(RunStatus::Fail, $report->status);
+            $this->assertNull($report->errorCode);
+            $this->assertSame(0, $report->totalAssertions);
+            $this->assertNull($report->results[0]['assertion']);
+            $this->assertFalse($report->results[0]['passed']);
+            $this->assertSame('HTTP 401 Unauthorized — this request has no test', $report->results[0]['error_message']);
+        }
     }
 
     public function test_exit_code_alone_never_passes_or_fails(): void
@@ -207,9 +230,26 @@ class ReportParserTest extends TestCase
     public function test_no_raw_secret_anywhere_in_the_payloads(): void
     {
         $this->assertStringContainsString('YOUR_API_KEY', $this->fixture('payload'), 'the fixture carries it');
-        $this->assertStringNotContainsString('YOUR_API_KEY', json_encode($this->payloadRequests()));
-        $this->assertStringNotContainsString('YOUR_ACCESS_TOKEN_issued', json_encode($this->payloadRequests()));
-        $this->assertStringNotContainsString('YOUR_SESSION_COOKIE', json_encode($this->payloadRequests()));
+        // Everything except the UI-only `revealed` copy (stored encrypted, D-045).
+        $masked = json_encode(array_map(fn ($r) => array_diff_key($r, ['revealed' => true]), $this->payloadRequests()));
+        $this->assertStringNotContainsString('YOUR_API_KEY', $masked);
+        $this->assertStringNotContainsString('YOUR_ACCESS_TOKEN_issued', $masked);
+        $this->assertStringNotContainsString('YOUR_SESSION_COOKIE', $masked);
+    }
+
+    public function test_the_unmasked_copy_holds_only_the_fields_that_differ(): void
+    {
+        $create = $this->payloadRequests()[0];
+        $revealed = $create['revealed'];
+
+        $this->assertStringContainsString('YOUR_API_KEY', $revealed['request_body']);
+        $headers = array_column($revealed['request_headers'], 'value', 'name');
+        $this->assertStringStartsWith('Bearer ', $headers['Authorization']);
+        $this->assertStringNotContainsString('********', $headers['Authorization']);
+        $this->assertStringNotContainsString('********', json_decode($revealed['response_body'], true)['access_token']);
+        $this->assertStringContainsString('YOUR_SESSION_COOKIE', json_encode($revealed['response_headers']));
+        // Nothing to reveal → no copy.
+        $this->assertNull($this->parse('notests', 0, [])->requests[0]['revealed']);
     }
 
     public function test_a_report_compacted_by_the_node_script_reads_the_same(): void

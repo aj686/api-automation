@@ -335,7 +335,7 @@
                                 @foreach ($summary['variables'] as $variable)
                                     <tr>
                                         <th scope="row" class="w-1/3 py-1 pr-2 text-left font-mono font-medium wrap-anywhere">{{ $variable['key'] }}</th>
-                                        <td class="py-1 font-mono wrap-anywhere">{{ preg_match(\App\Models\EnvironmentVariable::SECRET_KEY_PATTERN, $variable['key']) && $variable['value'] !== '' ? '********' : $variable['value'] }}</td>
+                                        <td class="sensitive py-1 font-mono wrap-anywhere">{{ preg_match(\App\Models\EnvironmentVariable::SECRET_KEY_PATTERN, $variable['key']) && $variable['value'] !== '' ? '********' : $variable['value'] }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

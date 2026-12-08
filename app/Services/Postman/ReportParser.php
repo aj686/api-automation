@@ -20,10 +20,12 @@ use Illuminate\Support\Str;
  *   a request could not be sent     → ERROR  (request_error: DNS, refused, timed out)
  *   a pre-request/test script threw → ERROR  (script_error)
  *   an assertion failed             → FAIL
+ *   a request without tests got ≥400 → FAIL   (user decision, D-044)
  *   exit code ≠ 0 anyway            → ERROR  (unexpected_exit)
  *   otherwise                       → PASS   (zero assertions is flagged NO TESTS by Run::hasNoTests)
  *
- * HTTP status never decides anything by itself: an expected 404 passes.
+ * Otherwise HTTP status never decides anything by itself: a 404 that a test
+ * expects passes.
  */
 class ReportParser
 {
@@ -83,6 +85,11 @@ class ReportParser
             return new ParsedReport(RunStatus::Fail, null, null, ...$counts);
         }
 
+        // A request without tests that answered 4xx/5xx (D-044); the CLI itself sees no failure.
+        if (collect($results)->contains(fn ($row) => $row['assertion'] === null && ! $row['passed'] && ($row['response_code'] ?? 0) >= 400)) {
+            return new ParsedReport(RunStatus::Fail, null, null, ...$counts);
+        }
+
         if ($exitCode !== 0) {
             return new ParsedReport(RunStatus::Error, 'unexpected_exit',
                 "Postman CLI exited with code {$exitCode} although the report shows no failure.", ...$counts);
@@ -126,7 +133,11 @@ class ReportParser
             $tests = array_values(array_filter((array) ($execution['tests'] ?? []), 'is_array'));
 
             if ($tests === []) {
-                $rows[] = [...$base, 'assertion' => null, 'passed' => $executionError === null, 'error_message' => $executionError];
+                // Nothing checks this response, so an HTTP error fails it (user decision, D-044).
+                $httpError = $executionError === null && $base['response_code'] !== null && $base['response_code'] >= 400;
+                $status = isset($response['status']) ? ' '.Str::limit((string) $response['status'], 100, '') : '';
+                $rows[] = [...$base, 'assertion' => null, 'passed' => $executionError === null && ! $httpError,
+                    'error_message' => $httpError ? "HTTP {$base['response_code']}{$status} — this request has no test" : $executionError];
 
                 continue;
             }
@@ -200,6 +211,20 @@ class ReportParser
                 'response_time_ms' => isset($response['responseTime']) && is_numeric($response['responseTime']) ? (int) $response['responseTime'] : null,
                 'error_message' => $errors ? $this->message($errors[0]['message'] ?? 'Error', $redactor) : null,
             ];
+            $entry = &$requests[array_key_last($requests)];
+
+            // The same payloads unmasked, kept only where they differ; stored
+            // encrypted and shown in the UI only (user decision, D-045).
+            $plain = Redactor::off();
+            $revealed = array_filter([
+                'url' => $this->url($request['url'] ?? null, $plain),
+                'request_headers' => $this->headers($request['headers'] ?? null, $plain),
+                'request_body' => $this->cap($this->requestBody($request['body'] ?? null, $plain))[0],
+                'response_headers' => $this->headers($response['headers'] ?? null, $plain),
+                'response_body' => $this->responseBody($response, $plain)[0],
+            ], fn ($value, $field) => $value !== $entry[$field], ARRAY_FILTER_USE_BOTH);
+            $entry['revealed'] = $revealed ?: null;
+            unset($entry);
         }
 
         return $requests;
