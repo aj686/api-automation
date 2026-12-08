@@ -193,6 +193,10 @@
             <h2 id="panel-history" class="{{ $heading }} flex-1">History</h2>
             <a href="{{ route('projects.runs', $project) }}" class="rounded px-1.5 py-0.5 text-xs text-accent-700 hover:bg-zinc-100">All runs →</a>
         </div>
+        {{-- Statuses move on while a run is active; a keyed poller that exists only then (same pattern as the Runs list, D-040). --}}
+        @if ($runs->contains(fn ($run) => $run->status->isActive()))
+            <span hidden wire:poll.3s wire:key="panel-poll-{{ $runs->filter(fn ($run) => $run->status->isActive())->pluck('id')->implode('-') }}"></span>
+        @endif
         <ul class="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
             @forelse ($runs as $run)
                 <li wire:key="panel-run-{{ $run->id }}">

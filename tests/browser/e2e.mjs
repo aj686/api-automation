@@ -306,6 +306,172 @@ try {
     await shot('settings');
   });
 
+  // wire:confirm opens a native confirm(); accept the next one only.
+  const acceptNextDialog = () => page.once('dialog', (d) => d.accept());
+
+  await step('environment variables: add, add secret, edit, disable, enable, delete', async () => {
+    await page.goto(`${BASE}/projects/${SLUG}/environments/docker`);
+    const row = (key) => page.locator('tbody tr', { has: page.locator('th', { hasText: new RegExp('^' + key + '$') }) });
+
+    await page.locator('#newKey').fill('e2e_note');
+    await page.locator('#newValue').fill('first value');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await row('e2e_note').getByText('first value').waitFor({ timeout: 10000 });
+
+    await page.locator('#newKey').fill('e2e_secret');
+    await page.getByLabel('Secret', { exact: true }).check();
+    await page.locator('#newValue').fill('YOUR_PASSWORD_e2e');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await row('e2e_secret').getByLabel('hidden secret value').waitFor({ timeout: 10000 });
+    if ((await page.content()).includes('YOUR_PASSWORD_e2e')) throw new Error('secret value rendered after saving');
+
+    await row('e2e_note').getByRole('button', { name: 'Edit' }).click();
+    await page.locator('#editValue').fill('second value');
+    await page.getByRole('button', { name: 'Save variable' }).click();
+    await row('e2e_note').getByText('second value').waitFor({ timeout: 10000 });
+
+    // A secret's edit form never shows the value; leaving it empty keeps it.
+    await row('e2e_secret').getByRole('button', { name: 'Edit' }).click();
+    if ((await page.locator('#editValue').inputValue()) !== '') throw new Error('secret value prefilled in the edit form');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.locator('#editValue').waitFor({ state: 'detached', timeout: 5000 });
+
+    await row('e2e_note').getByRole('button', { name: 'Disable' }).click();
+    await row('e2e_note').getByText('Disabled', { exact: true }).waitFor({ timeout: 10000 });
+    await row('e2e_note').getByRole('button', { name: 'Enable' }).click();
+    await row('e2e_note').getByText('Disabled', { exact: true }).waitFor({ state: 'detached', timeout: 10000 });
+
+    for (const key of ['e2e_note', 'e2e_secret']) {
+      acceptNextDialog();
+      await row(key).getByRole('button', { name: 'Delete' }).click();
+      await row(key).waitFor({ state: 'detached', timeout: 10000 });
+    }
+    // The demo variables are untouched.
+    await row('base_url').waitFor();
+    await shot('variables');
+  });
+
+  await step('side panel tree: add, rename, duplicate, move, delete (request and folder)', async () => {
+    await page.goto(`${BASE}/projects/${SLUG}/collections/api-automation-self-check`);
+    await rail().getByRole('button', { name: 'Collections' }).click();
+    const tree = sidePanel();
+    const names = async () => (await tree.locator('li[wire\\:key^="panel-"] span.truncate').allInnerTexts()).map((t) => t.trim());
+    const menu = async (name, action) => {
+      await tree.getByLabel('Actions for ' + name, { exact: true }).first().click();
+      await tree.locator('details[open]').getByRole('button', { name: action, exact: true }).click();
+    };
+    const waitNames = async (want, label) => {
+      const end = Date.now() + 10000;
+      let now = [];
+      while (Date.now() < end) { now = await names(); if (want(now)) return now; await page.waitForTimeout(200); }
+      throw new Error(label + ': tree is ' + now.join(' | '));
+    };
+
+    await menu('API Automation self-check', 'Add request');
+    await waitNames((n) => n.includes('New request'), 'add request');
+
+    await menu('New request', 'Rename');
+    await tree.locator('#panel-rename').fill('E2E temp');
+    await tree.locator('#panel-rename').press('Enter');
+    await waitNames((n) => n.includes('E2E temp') && !n.includes('New request'), 'rename');
+
+    await menu('E2E temp', 'Duplicate');
+    await waitNames((n) => n.includes('E2E temp copy'), 'duplicate');
+
+    // The copy sits right after the original; Move up swaps them.
+    let n = await names();
+    if (n.indexOf('E2E temp copy') !== n.indexOf('E2E temp') + 1) throw new Error('copy not after the original: ' + n.join(' | '));
+    await menu('E2E temp copy', 'Move up');
+    await waitNames((m) => m.indexOf('E2E temp copy') === m.indexOf('E2E temp') - 1, 'move up');
+    await menu('E2E temp copy', 'Move down');
+    await waitNames((m) => m.indexOf('E2E temp copy') === m.indexOf('E2E temp') + 1, 'move down');
+
+    // Add folder starts the rename at once.
+    await menu('API Automation self-check', 'Add folder');
+    await tree.locator('#panel-rename').waitFor({ timeout: 10000 });
+    await tree.locator('#panel-rename').fill('E2E folder');
+    await tree.getByRole('button', { name: 'OK', exact: true }).click();
+    await waitNames((m) => m.includes('E2E folder'), 'add folder');
+    await menu('E2E folder', 'Add request');
+    await waitNames((m) => m.filter((x) => x === 'New request').length === 1, 'add request in folder');
+    await shot('tree-actions');
+
+    // Deleting the folder deletes what is in it.
+    for (const name of ['E2E folder', 'E2E temp copy', 'E2E temp']) {
+      acceptNextDialog();
+      await menu(name, 'Delete');
+      await waitNames((m) => !m.includes(name), 'delete ' + name);
+    }
+    n = await names();
+    if (n.includes('New request')) throw new Error('request inside the deleted folder is still there');
+    for (const kept of ['Health page (edited)', 'API refuses a call without a token', 'Unknown API path is a clean 404']) {
+      if (!n.includes(kept)) throw new Error(kept + ' is gone: ' + n.join(' | '));
+    }
+  });
+
+  await step('runs list: status filters, show sends, project filter', async () => {
+    // This project has: the 6/6 run (PASS), one Send (PASS, trigger send), the run sequence (PASS).
+    await page.goto(BASE + '/runs');
+    const rows = page.locator('tbody tr[wire\\:key^="run-"]');
+    const countIs = (want) => page.waitForFunction((w) => document.querySelectorAll('tbody tr[wire\\:key^="run-"]').length === w, want, { timeout: 10000 });
+    await page.locator('#projectFilter').click();
+    await page.getByRole('listbox').getByRole('option', { name: PROJECT }).click();
+    await countIs(2);
+    for (const text of await rows.allInnerTexts()) if (!text.includes(PROJECT)) throw new Error('row from another project: ' + text);
+
+    await page.getByLabel('Show sends').check();
+    await countIs(3);
+    await rows.filter({ hasText: 'send' }).first().waitFor();
+    await page.getByLabel('Show sends').uncheck();
+    await countIs(2);
+
+    const status = (label) => page.locator('label:has(input[name="status"])', { hasText: label }).click();
+    await status('Passed');
+    await countIs(2);
+    await status('Failed');
+    await expectText('No runs match this filter.');
+    await status('Errors');
+    await expectText('No runs match this filter.');
+    await status('All');
+    await countIs(2);
+    await shot('runs-filters');
+  });
+
+  await step('replace the collection file, then cancel a slow run', async () => {
+    await page.goto(`${BASE}/projects/${SLUG}/collections`);
+    await page.getByRole('button', { name: 'Replace file' }).click();
+    await page.locator('#replacementFile').setInputFiles('/browser/fixtures/slow.postman_collection.json');
+    await page.waitForTimeout(1500); // upload finishes in the background
+    await page.getByRole('button', { name: 'Replace', exact: true }).click();
+    await expectText('Replaced the file of API Automation self-check.');
+    // The tree now shows the new file's single request.
+    // Off the collection's own page its tree starts folded.
+    await rail().getByRole('button', { name: 'Collections' }).click();
+    await sidePanel().getByLabel('Show or hide the requests of API Automation self-check').click();
+    await sidePanel().getByText('Slow health page').waitFor({ timeout: 10000 });
+    if (await sidePanel().getByText('Unknown API path is a clean 404').count()) throw new Error('old requests still in the tree');
+
+    await rail().getByRole('link', { name: 'Overview' }).click();
+    await page.waitForURL(`**/projects/${SLUG}`);
+    // Open the new run, not the newest one before it.
+    const firstRun = page.locator('#main').getByRole('link', { name: /API Automation self-check → Docker/ }).first();
+    const before = await firstRun.getAttribute('href');
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+    await page.waitForFunction((old) => {
+      const a = [...document.querySelectorAll('#main a')].find((x) => /API Automation self-check → Docker/.test(x.textContent));
+      return a && a.getAttribute('href') !== old;
+    }, before, { timeout: 15000 });
+    await firstRun.click();
+    await page.waitForURL('**/runs/*');
+    await expectText('RUNNING', 30000);
+    await page.getByRole('button', { name: 'Cancel run' }).click();
+    await expectText('CANCELLED', 30000);
+    // The side panel's History follows without a reload (it polls while a run is active).
+    await rail().getByRole('button', { name: 'History' }).click();
+    await sidePanel().locator('li[wire\\:key^="panel-run-"]').first().getByText('CANCELLED').waitFor({ timeout: 15000 });
+    await shot('run-cancelled');
+  });
+
   await step('delete the project by typing its name', async () => {
     await page.goto(`${BASE}/projects/${SLUG}`);
     await page.locator('#confirmName').fill(PROJECT);

@@ -124,6 +124,8 @@ class Collections extends Component
 
         $this->validate(['replacementFile' => ['required', 'file', 'max:'.self::MAX_UPLOAD_KB]], [], ['replacementFile' => 'file']);
 
+        $before = $this->requestIds($importer, $collection);
+
         try {
             $json = $this->replacementFile->get();
             $info = $importer->inspect($json);
@@ -140,6 +142,13 @@ class Collections extends Component
         $this->warnings = $info['warnings'];
         $this->reset('replacingId');
         session()->now('status', 'Replaced the file of '.$collection->name.'.');
+
+        // The side panel shows the new tree; tabs of requests the new file no longer has close.
+        $gone = array_values(array_diff($before, $this->requestIds($importer, $collection)));
+        if ($gone !== []) {
+            $this->dispatch('tab-gone', keys: array_map(fn ($id) => 'req:'.$collection->id.':'.$id, $gone));
+        }
+        $this->dispatch('collection-saved')->to(WorkspacePanel::class);
     }
 
     public function delete(int $id): void
@@ -149,6 +158,17 @@ class Collections extends Component
 
         session()->now('status', 'Deleted collection '.$collection->name.'. Run history was kept.');
         $this->dispatch('tab-gone', prefixes: ['req:'.$collection->id.':', 'col:'.$collection->id, 'runner:'.$collection->id]);
+        $this->dispatch('collection-saved')->to(WorkspacePanel::class);
+    }
+
+    /** @return list<string> request ids in the stored file; none when it cannot be read */
+    private function requestIds(CollectionImporter $importer, Collection $collection): array
+    {
+        try {
+            return array_column($importer->document($collection)->requests(), 'id');
+        } catch (ImportException) {
+            return [];
+        }
     }
 
     private function collection(?int $id): Collection

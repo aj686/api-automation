@@ -154,6 +154,15 @@ class WorkspacePanelTest extends TestCase
         Livewire::test(CollectionShow::class, ['project' => $this->project, 'collection' => $this->collection])->assertSet('environmentId', $staging->id);
     }
 
+    public function test_history_polls_only_while_a_run_is_active(): void
+    {
+        $run = Run::factory()->create(['project_id' => $this->project->id, 'status' => \App\Enums\RunStatus::Running]);
+        $this->panel()->assertSeeHtml('wire:poll.3s');
+
+        $run->update(['status' => \App\Enums\RunStatus::Cancelled]);
+        $this->panel()->assertDontSeeHtml('wire:poll.3s');
+    }
+
     public function test_deleted_things_close_their_tabs(): void
     {
         $this->panel()->call('deleteItem', $this->collection->id, 'folder')

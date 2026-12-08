@@ -129,6 +129,29 @@ class CollectionsTest extends TestCase
         $this->assertSame('new.json', $collection->fresh()->original_filename);
     }
 
+    public function test_replacing_a_file_refreshes_the_panel_and_closes_tabs_of_requests_that_are_gone(): void
+    {
+        $project = Project::factory()->create();
+        $request = fn (string $id, string $name) => ['id' => $id, 'name' => $name, 'request' => ['method' => 'GET', 'url' => '{{base_url}}/'.$id]];
+        $collection = (new CollectionImporter)->store($project, CollectionImporterTest::collection([$request('keep', 'Kept'), $request('drop', 'Dropped')]), 'a.json');
+
+        Livewire::test(Collections::class, ['project' => $project])
+            ->call('startReplace', $collection->id)
+            ->set('replacementFile', $this->upload(CollectionImporterTest::collection([$request('keep', 'Kept'), $request('new', 'New')]), 'b.json'))
+            ->call('replace')
+            ->assertHasNoErrors()
+            ->assertDispatched('tab-gone', keys: ['req:'.$collection->id.':drop'])
+            ->assertDispatchedTo(\App\Livewire\WorkspacePanel::class, 'collection-saved');
+
+        // Same requests: no tab closes, the panel still refreshes.
+        Livewire::test(Collections::class, ['project' => $project])
+            ->call('startReplace', $collection->id)
+            ->set('replacementFile', $this->upload(CollectionImporterTest::collection([$request('keep', 'Kept'), $request('new', 'New')]), 'c.json'))
+            ->call('replace')
+            ->assertNotDispatched('tab-gone')
+            ->assertDispatchedTo(\App\Livewire\WorkspacePanel::class, 'collection-saved');
+    }
+
     public function test_deleting_keeps_runs_and_removes_the_file(): void
     {
         $project = Project::factory()->create();

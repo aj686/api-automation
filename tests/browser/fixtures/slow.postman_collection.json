@@ -1,0 +1,44 @@
+{
+  "info": {
+    "name": "E2E slow collection",
+    "description": "Browser e2e only (tests/browser/e2e.mjs): replaces a collection's file, then gives a run that lasts long enough to be cancelled. The pre-request script waits 60 s before the request is sent.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Slow health page",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "setTimeout(function () {}, 60000);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Host",
+            "value": "{{host}}"
+          }
+        ],
+        "url": "{{base_url}}/up"
+      }
+    }
+  ]
+}
