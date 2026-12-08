@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\ImportException;
 use App\Models\Environment;
 use App\Models\EnvironmentVariable;
+use App\Support\Bom;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -67,7 +68,7 @@ class EnvironmentImporter
     public function parse(string $json): array
     {
         try {
-            $data = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+            $data = json_decode(Bom::strip($json), true, 32, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
             throw new ImportException('The file is not valid JSON.');
         }

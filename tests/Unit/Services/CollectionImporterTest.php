@@ -120,6 +120,18 @@ class CollectionImporterTest extends TestCase
         $this->assertStringNotContainsString($literal, $warnings[0]);
     }
 
+    public function test_a_file_with_a_utf8_byte_order_mark_is_imported_and_stored_without_it(): void
+    {
+        Storage::fake('local');
+        $json = "\xEF\xBB\xBF".self::collection();
+
+        $this->assertSame('Demo Smoke', (new CollectionImporter)->inspect($json)['name']);
+        $collection = (new CollectionImporter)->store(Project::factory()->create(), $json, 'bom.json');
+
+        $this->assertStringStartsWith('{', Storage::disk('local')->get($collection->stored_path), 'Postman CLI gets a file without the mark');
+        $this->assertCount(2, (new CollectionImporter)->document($collection)->requests());
+    }
+
     public function test_store_keeps_the_file_byte_for_byte_under_a_generated_path(): void
     {
         $project = Project::factory()->create();

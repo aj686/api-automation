@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ui;
 
 use App\Livewire\Collections;
+use App\Livewire\WorkspacePanel;
 use App\Models\Collection;
 use App\Models\Project;
 use App\Models\Run;
@@ -141,7 +142,7 @@ class CollectionsTest extends TestCase
             ->call('replace')
             ->assertHasNoErrors()
             ->assertDispatched('tab-gone', keys: ['req:'.$collection->id.':drop'])
-            ->assertDispatchedTo(\App\Livewire\WorkspacePanel::class, 'collection-saved');
+            ->assertDispatchedTo(WorkspacePanel::class, 'collection-saved');
 
         // Same requests: no tab closes, the panel still refreshes.
         Livewire::test(Collections::class, ['project' => $project])
@@ -149,7 +150,7 @@ class CollectionsTest extends TestCase
             ->set('replacementFile', $this->upload(CollectionImporterTest::collection([$request('keep', 'Kept'), $request('new', 'New')]), 'c.json'))
             ->call('replace')
             ->assertNotDispatched('tab-gone')
-            ->assertDispatchedTo(\App\Livewire\WorkspacePanel::class, 'collection-saved');
+            ->assertDispatchedTo(WorkspacePanel::class, 'collection-saved');
     }
 
     public function test_deleting_keeps_runs_and_removes_the_file(): void

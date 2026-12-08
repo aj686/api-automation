@@ -8,6 +8,7 @@ use App\Models\CapturedRequest;
 use App\Models\Environment;
 use App\Services\CaptureRecorder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -51,7 +52,7 @@ class CaptureTest extends TestCase
     public function test_received_at_keeps_milliseconds(): void
     {
         [$bucket, $token] = $this->bucket();
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-08 12:38:59.457', 'UTC'));
+        $this->travelTo(Carbon::parse('2026-12-08 12:38:59.457', 'UTC'));
 
         $this->post("/capture/{$bucket->id}/{$token}/hook")->assertOk();
 

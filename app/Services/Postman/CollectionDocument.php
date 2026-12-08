@@ -3,6 +3,7 @@
 namespace App\Services\Postman;
 
 use App\Exceptions\ImportException;
+use App\Support\Bom;
 use Illuminate\Support\Str;
 
 /**
@@ -41,7 +42,7 @@ class CollectionDocument
     public static function fromJson(string $json): self
     {
         try {
-            $data = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
+            $data = json_decode(Bom::strip($json), false, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
             throw new ImportException('The file is not valid JSON.');
         }

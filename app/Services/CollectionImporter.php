@@ -8,6 +8,7 @@ use App\Models\Collection;
 use App\Models\EnvironmentVariable;
 use App\Models\Project;
 use App\Services\Postman\CollectionDocument;
+use App\Support\Bom;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -38,6 +39,8 @@ class CollectionImporter
      */
     public function inspect(string $json): array
     {
+        $json = Bom::strip($json);
+
         try {
             $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
@@ -88,6 +91,7 @@ class CollectionImporter
      */
     public function store(Project $project, string $json, string $originalFilename, array $attributes = []): Collection
     {
+        $json = Bom::strip($json);
         $info = $this->inspect($json);
         $json = $this->withIds($json);
         $path = $this->write($json);
@@ -114,6 +118,7 @@ class CollectionImporter
      */
     public function replace(Collection $collection, string $json, string $originalFilename): Collection
     {
+        $json = Bom::strip($json);
         $info = $this->inspect($json);
         $json = $this->withIds($json);
         $oldPath = $collection->stored_path;

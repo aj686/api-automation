@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Ui;
 
+use App\Enums\RunStatus;
+use App\Livewire\Collections;
 use App\Livewire\CollectionShow;
 use App\Livewire\EnvironmentSwitcher;
 use App\Livewire\WorkspacePanel;
@@ -156,10 +158,10 @@ class WorkspacePanelTest extends TestCase
 
     public function test_history_polls_only_while_a_run_is_active(): void
     {
-        $run = Run::factory()->create(['project_id' => $this->project->id, 'status' => \App\Enums\RunStatus::Running]);
+        $run = Run::factory()->create(['project_id' => $this->project->id, 'status' => RunStatus::Running]);
         $this->panel()->assertSeeHtml('wire:poll.3s');
 
-        $run->update(['status' => \App\Enums\RunStatus::Cancelled]);
+        $run->update(['status' => RunStatus::Cancelled]);
         $this->panel()->assertDontSeeHtml('wire:poll.3s');
     }
 
@@ -172,7 +174,7 @@ class WorkspacePanelTest extends TestCase
             ->test(CollectionShow::class, ['project' => $this->project, 'collection' => $this->collection])
             ->assertDispatched('tab-gone', keys: ['req:'.$this->collection->id.':info']);
 
-        Livewire::test(\App\Livewire\Collections::class, ['project' => $this->project])
+        Livewire::test(Collections::class, ['project' => $this->project])
             ->call('delete', $this->collection->id)
             ->assertDispatched('tab-gone', prefixes: ['req:'.$this->collection->id.':', 'col:'.$this->collection->id, 'runner:'.$this->collection->id]);
     }

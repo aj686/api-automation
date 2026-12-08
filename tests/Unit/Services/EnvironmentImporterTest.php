@@ -39,6 +39,17 @@ class EnvironmentImporterTest extends TestCase
         $this->assertSame('true', $parsed[5]['value']);
     }
 
+    public function test_a_file_with_a_utf8_byte_order_mark_is_read(): void
+    {
+        // As written by Postman 4.x (newman's bom-in-environment-file fixture) and Windows Notepad.
+        $parsed = (new EnvironmentImporter)->parse("\xEF\xBB\xBF".json_encode([
+            'id' => '043ddbc2-1fbb-242f-9c39-dc89e08d4a65', 'name' => 'Env', '_postman_exported_using' => 'Postman/4.7.0',
+            'values' => [['key' => 'base_url', 'type' => 'text', 'value' => 'alpha', 'enabled' => true]],
+        ]));
+
+        $this->assertSame('alpha', $parsed[0]['value']);
+    }
+
     public function test_credential_looking_keys_are_marked_secret(): void
     {
         $parsed = (new EnvironmentImporter)->parse($this->file([
