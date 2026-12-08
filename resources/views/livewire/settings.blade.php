@@ -26,6 +26,11 @@ docker exec -w {{ $appRoot }} php8.3.fpm php artisan config:clear</pre>
         <p class="mt-1 text-zinc-600"><code>{"ok":true}</code> means the token works. Calls are limited to 60 per minute.</p>
     </section>
 
+    <section aria-labelledby="version" class="rounded border border-zinc-200 bg-surface p-4">
+        <h2 id="version" class="mb-2 font-semibold">Version</h2>
+        <livewire:update-notice placement="settings" />
+    </section>
+
     <section aria-labelledby="runner" class="rounded border border-zinc-200 bg-surface p-4">
         <h2 id="runner" class="mb-2 font-semibold">Runner</h2>
         <dl class="grid grid-cols-[12rem_1fr] gap-x-4 gap-y-1">

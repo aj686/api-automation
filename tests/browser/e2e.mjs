@@ -472,6 +472,28 @@ try {
     await shot('run-cancelled');
   });
 
+  // D-047: needs an app that runs an older release than GitHub's latest (see browser-e2e.sh).
+  if (process.env.E2E_EXPECT_UPDATE) await step("what's new: pill, notes in English and Malay, Escape, hide until the next version", async () => {
+    await page.goto(BASE + '/settings');
+    const pill = page.locator('[data-update-notice]');
+    await pill.waitFor({ timeout: 15000 }); // deferred: loads after the page
+    await page.locator('#main').getByText(/is available\./).waitFor();
+    await pill.click();
+    const dialog = page.getByRole('dialog', { name: "What's new" });
+    await dialog.waitFor({ timeout: 5000 });
+    await dialog.getByRole('button', { name: 'Bahasa Melayu' }).click();
+    if ((await dialog.getByRole('button', { name: 'Bahasa Melayu' }).getAttribute('aria-pressed')) !== 'true') throw new Error('language button not pressed');
+    await shot('whats-new');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+    await page.getByRole('button', { name: /^Hide the notice for v/ }).click();
+    await pill.waitFor({ state: 'hidden', timeout: 5000 });
+    await page.reload();
+    await page.locator('#main').getByText(/is available\./).waitFor({ timeout: 15000 });
+    if (await pill.isVisible()) throw new Error('hidden pill came back after a reload');
+    await page.evaluate(() => { localStorage.removeItem('update-dismissed'); localStorage.removeItem('release-notes-lang'); });
+  });
+
   await step('delete the project by typing its name', async () => {
     await page.goto(`${BASE}/projects/${SLUG}`);
     await page.locator('#confirmName').fill(PROJECT);

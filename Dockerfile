@@ -49,6 +49,12 @@ RUN composer dump-autoload --optimize --no-dev --no-interaction \
         storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && ln -s storage/app/private/.env .env
 
+# The release version, from the git tag (GHCR workflow); a local build says "dev"
+# and never checks GitHub for updates (decisions.md D-047). Last, so it does not
+# invalidate the layers above.
+ARG APP_VERSION=dev
+ENV AUTOMATION_APP_VERSION=${APP_VERSION}
+
 ENTRYPOINT ["sh", "docker/entrypoint.sh"]
 CMD ["php-fpm"]
 

@@ -67,5 +67,11 @@
         @case('dots')
             <circle cx="5" cy="10" r=".75" fill="currentColor" /><circle cx="10" cy="10" r=".75" fill="currentColor" /><circle cx="15" cy="10" r=".75" fill="currentColor" />
             @break
+        @case('sparkle')
+            <path d="M9 2.5 10.6 7l4.4 1.6-4.4 1.6L9 14.7l-1.6-4.5L3 8.6 7.4 7z" /><path d="M15 12.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+            @break
+        @case('x')
+            <path d="M5 5l10 10M15 5 5 15" />
+            @break
     @endswitch
 </svg>

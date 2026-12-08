@@ -50,6 +50,8 @@ jobs:
           push: true
           tags: ${{ steps.app-meta.outputs.tags }}
           labels: ${{ steps.app-meta.outputs.labels }}
+          # The app shows it and compares it with newer releases (D-047).
+          build-args: APP_VERSION=${{ steps.app-meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -61,4 +63,5 @@ jobs:
           push: true
           tags: ${{ steps.web-meta.outputs.tags }}
           labels: ${{ steps.web-meta.outputs.labels }}
+          build-args: APP_VERSION=${{ steps.app-meta.outputs.version }}
           cache-from: type=gha

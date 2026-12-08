@@ -153,6 +153,7 @@
                 @if ($workspace)
                     <livewire:environment-switcher :project="$workspace" :key="'env-'.$workspace->id" />
                 @endif
+                <livewire:update-notice />
                 <livewire:runner-status />
                 {{-- Privacy mode (D-045): blur values until hovered. --}}
                 <button type="button" data-privacy-toggle aria-pressed="false" title="Privacy mode: blur values until you hover them"

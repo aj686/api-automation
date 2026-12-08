@@ -28,6 +28,8 @@ x-app-environment: &app-environment
   DB_DATABASE: api_automation
   DB_USERNAME: api_automation
   DB_PASSWORD: api_automation
+  # "What's new" asks GitHub for newer releases about twice a day; false turns it off.
+  AUTOMATION_UPDATE_CHECK: ${AUTOMATION_UPDATE_CHECK:-true}
   SESSION_DRIVER: database
   QUEUE_CONNECTION: database
   CACHE_STORE: database

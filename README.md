@@ -39,6 +39,15 @@ press **Run**. Expected: **PASS 6/6**.
 | see the logs | `docker compose logs -f app worker` |
 | enable the API for n8n | `docker compose exec app php artisan automation:token` |
 | delete everything, data included | `docker compose down -v` |
+| turn off the update check | `AUTOMATION_UPDATE_CHECK=false` in a `.env` file next to `docker-compose.yml`, then `docker compose up -d` |
+
+**New versions.** When a newer release exists, the top bar shows
+**vX.Y.Z available**; it opens *What's new* (release notes in English or
+Bahasa Melayu) and the update command. The app asks GitHub's releases API
+about twice a day; no data from the app is sent (GitHub sees only that a
+computer asked, like any web request). Images from
+v1.2.0 on have it. To be e-mailed instead, click **Watch → Custom →
+Releases** on the GitHub repository.
 
 **Testing an API on your own computer:** inside the containers, `localhost`
 is the container itself. Use `http://host.docker.internal:<port>` as the base

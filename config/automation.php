@@ -51,6 +51,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Version and "What's new" (decisions.md D-047)
+    |--------------------------------------------------------------------------
+    |
+    | The release image carries its version (set by the GHCR workflow); a
+    | checkout runs as "dev" and never checks. Pages ask GitHub's releases API
+    | at most every cache_hours. AUTOMATION_UPDATE_CHECK=false turns it off.
+    |
+    */
+    'version' => env('AUTOMATION_APP_VERSION', 'dev'),
+
+    'update_check' => [
+        'enabled' => (bool) env('AUTOMATION_UPDATE_CHECK', true),
+        'repository' => env('AUTOMATION_UPDATE_REPOSITORY', 'aj686/api-automation'),
+        'cache_hours' => 12,
+        'timeout_seconds' => 3,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Queue worker heartbeat
     |--------------------------------------------------------------------------
     |
